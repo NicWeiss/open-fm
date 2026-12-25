@@ -1,0 +1,8 @@
+data/
+backend/.env
+backend/tmp/
+frontend/node_modules/
+frontend/dist/
+.idea/
+.vscode/
+*.log

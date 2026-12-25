@@ -1,0 +1,77 @@
+version: "3.6"
+
+
+x-logging:
+  &default-logging
+  driver: json-file
+  options:
+    max-size: '1m'
+    max-file: '1'
+
+
+services:
+
+  postgres:
+    image: postgres:16
+    restart: always
+    environment:
+      POSTGRES_PASSWORD: openfm
+      POSTGRES_USER: openfm
+      POSTGRES_DB: openfm
+    volumes:
+      - ../data/postgres:/var/lib/postgresql/data
+    ports:
+      - "8197:5432"
+    logging: *default-logging
+    container_name: dev_openfm_postgres
+
+  backend:
+    build:
+      dockerfile: docker/backend/Dockerfile
+      context: ../
+      target: prod
+    restart: always
+    env_file:
+      - ../backend/.env
+    environment:
+      DATABASE_URL: postgresql://openfm:openfm@postgres:5432/openfm
+    depends_on:
+      - postgres
+    ports:
+      - "8194:8800"
+    logging: *default-logging
+    container_name: dev_openfm_backend
+
+  # dev server with hot reload: http://localhost:8193
+  frontend:
+    build:
+      dockerfile: docker/frontend/Dockerfile
+      context: ../
+      target: dev
+    environment:
+      BACKEND_URL: http://backend:8800
+    ports:
+      - "8193:4200"
+    volumes:
+      - ../frontend/src:/frontend/src
+      - ../frontend/public:/frontend/public
+      - ../frontend/index.html:/frontend/index.html
+      - ../frontend/vite.config.js:/frontend/vite.config.js
+    depends_on:
+      - backend
+    container_name: dev_openfm_frontend
+
+  # production like: nginx with the built frontend, http://localhost:8190
+  frontend_prod:
+    build:
+      dockerfile: docker/frontend/Dockerfile
+      context: ../
+      target: prod
+    environment:
+      BACKEND_URL: http://backend:8800
+    ports:
+      - "8190:80"
+    depends_on:
+      - backend
+    profiles: ["prod"]
+    container_name: dev_openfm_frontend_prod

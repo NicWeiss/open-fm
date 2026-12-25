@@ -1,0 +1,54 @@
+version: "3.6"
+
+
+x-logging:
+  &default-logging
+  driver: json-file
+  options:
+    max-size: '1m'
+    max-file: '1'
+
+
+services:
+
+  postgres:
+    image: postgres:16
+    restart: always
+    env_file:
+      - .env.postgres
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+    logging: *default-logging
+    container_name: prod_openfm_postgres
+
+  backend:
+    image: harbor.nic-weiss.tech/open-fm/backend:$VERSION
+    restart: always
+    env_file:
+      - .env
+    depends_on:
+      - postgres
+    networks:
+      - default
+      # the postfix of the notifier (prod_notifier_postfix)
+      - notifier
+    logging: *default-logging
+    container_name: prod_openfm_backend
+
+  frontend:
+    image: harbor.nic-weiss.tech/open-fm/frontend:$VERSION
+    restart: always
+    environment:
+      BACKEND_URL: http://prod_openfm_backend:8800
+    depends_on:
+      - backend
+    ports:
+      - "127.0.0.1:8291:80"
+    logging: *default-logging
+    container_name: prod_openfm_frontend
+
+
+networks:
+  notifier:
+    external: true
+    name: nas_prod_default

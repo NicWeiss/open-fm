@@ -86,9 +86,30 @@ func SetLoved(q core.Querier, userId int, trackId int, loved bool) error {
 	return err
 }
 
+// SetLovedAt restores a like with its original time; false - it was already there.
+func SetLovedAt(q core.Querier, userId int, trackId int, at time.Time) (bool, error) {
+	result, err := q.Exec(
+		`insert into loved_track (user_id, track_id, created_at) values ($1, $2, $3) on conflict do nothing`,
+		userId, trackId, at.UTC(),
+	)
+	if err != nil {
+		return false, err
+	}
+
+	affected, err := result.RowsAffected()
+	return affected > 0, err
+}
+
 func ClearNowPlayingExpired(q core.Querier, now time.Time) error {
 	_, err := q.Exec(`delete from now_playing where expire_at < $1`, now.UTC())
 	return err
+}
+
+// FirstScrobbleTime is the time of the earliest play of the user (nil - none).
+func FirstScrobbleTime(q core.Querier, userId int) (*time.Time, error) {
+	var first *time.Time
+	err := q.QueryRow(`select min(played_at) from scrobble where user_id=$1`, userId).Scan(&first)
+	return first, err
 }
 
 // LastScrobbleTime is the time of the latest play of the user (nil - none).

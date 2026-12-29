@@ -45,24 +45,16 @@
 
         <div class="charts">
           <section class="card">
-            <div class="section-title"><h2>По дням</h2></div>
-            <div class="legend small">
-              <span><i class="dot current" /> эта неделя</span>
-              <span><i class="dot previous" /> прошлая</span>
-            </div>
-            <div class="days">
-              <div v-for="day in report.days" :key="day.date" class="day"
-                :title="`${weekdaysFull[day.weekday]}, ${shortDate(day.date)}: ${playsLabel(day.scrobbles)} (неделей ранее ${day.prev_scrobbles})`">
-                <div class="bars">
-                  <div class="bar previous" :style="{ height: pct(day.prev_scrobbles, dayMax) }" />
-                  <div class="bar current" :class="{ best: report.busiest_day?.date === day.date }"
-                    :style="{ height: pct(day.scrobbles, dayMax) }">
-                    <span v-if="day.scrobbles">{{ day.scrobbles }}</span>
-                  </div>
-                </div>
-                <div class="label">{{ weekdays[day.weekday] }}</div>
+            <div class="section-title">
+              <h2>По дням</h2>
+              <div class="legend small">
+                <span><i class="dot current" /> эта неделя</span>
+                <span><i class="dot previous" /> прошлая</span>
               </div>
             </div>
+            <BarChart :labels="dayLabels" :series="daySeries" :highlight="busiestIndex" :height="210" value-labels
+              clickable hint="нажмите, чтобы открыть историю дня" aria-label="Прослушивания по дням"
+              :tooltip="dayTooltip" @select="openDay" />
             <p v-if="report.busiest_day" class="note">
               Самый активный день — <b>{{ weekdaysFull[report.busiest_day.weekday] }}</b>,
               {{ playsLabel(report.busiest_day.scrobbles) }} ({{ duration(report.busiest_day.seconds) }}).
@@ -71,15 +63,8 @@
 
           <section class="card">
             <div class="section-title"><h2>Время суток</h2></div>
-            <div class="hours">
-              <div v-for="(count, hour) in report.hours" :key="hour" class="hour"
-                :title="`${pad(hour)}:00–${pad(hour)}:59: ${playsLabel(count)}`">
-                <div class="hour-bar" :class="{ best: hour === peakHour }" :style="{ height: pct(count, hourMax) }" />
-              </div>
-            </div>
-            <div class="hour-labels small muted">
-              <span>00</span><span>06</span><span>12</span><span>18</span><span>23</span>
-            </div>
+            <BarChart :labels="hourLabels" :series="hourSeries" :highlight="peakHour" :height="210" :label-every="3"
+              aria-label="Прослушивания по часам" :tooltip="hourTooltip" />
             <p class="note">
               Чаще всего вы слушали музыку <b>{{ dayPart }}</b>, пик — в {{ pad(peakHour) }}:00.
               <span class="muted">Часовой пояс: {{ report.timezone }}</span>
@@ -132,6 +117,7 @@ import Icon from '../components/Icon.vue'
 import Cover from '../components/Cover.vue'
 import RankList from '../components/RankList.vue'
 import AlbumGrid from '../components/AlbumGrid.vue'
+import BarChart from '../components/charts/BarChart.vue'
 import { api } from '../api'
 import { delta, duration, number, playsLabel, shortDate, weekdays, weekdaysFull } from '../format'
 
@@ -177,8 +163,38 @@ const kpis = computed(() => {
 
 const deltaClass = (value) => (value === null || value > 0 ? 'up' : value < 0 ? 'down' : '')
 
-const dayMax = computed(() => Math.max(1, ...report.value.days.flatMap((d) => [d.scrobbles, d.prev_scrobbles])))
-const hourMax = computed(() => Math.max(1, ...report.value.hours))
+const dayLabels = weekdays
+const daySeries = computed(() => [
+  { name: 'эта неделя', values: report.value.days.map((d) => d.scrobbles), tone: 'primary' },
+  { name: 'прошлая', values: report.value.days.map((d) => d.prev_scrobbles), tone: 'soft' },
+])
+const busiestIndex = computed(() => report.value.days.findIndex((d) => d.date === report.value.busiest_day?.date))
+
+function dayTooltip(i) {
+  const day = report.value.days[i]
+  const rows = [
+    { value: number(day.scrobbles), name: 'эта неделя', color: 'var(--primary)' },
+    { value: number(day.prev_scrobbles), name: 'неделей ранее', color: 'var(--primary-soft)' },
+  ]
+  if (day.seconds) rows.push({ value: duration(day.seconds), name: 'музыки' })
+  const title = weekdaysFull[day.weekday]
+  return { title: `${title.charAt(0).toUpperCase() + title.slice(1)}, ${shortDate(day.date)}`, rows }
+}
+
+function openDay(i) {
+  const { date } = report.value.days[i]
+  router.push({ path: '/history', query: { from: date, to: date } })
+}
+
+const hourLabels = Array.from({ length: 24 }, (_, hour) => String(hour).padStart(2, '0'))
+const hourSeries = computed(() => [{ name: 'прослушивания', values: report.value.hours, tone: 'primary' }])
+
+function hourTooltip(hour) {
+  const count = report.value.hours[hour]
+  const total = report.value.current.scrobbles
+  const share = total ? Math.round((count / total) * 100) + '% недели' : ''
+  return { title: `${pad(hour)}:00–${pad(hour)}:59`, rows: [{ value: playsLabel(count), name: share }] }
+}
 const peakHour = computed(() => report.value.hours.indexOf(Math.max(...report.value.hours)))
 
 const dayPart = computed(() => {
@@ -192,7 +208,6 @@ const dayPart = computed(() => {
   return sums.sort((a, b) => b[1] - a[1])[0][0]
 })
 
-const pct = (value, max) => (value ? Math.max(2, (value / max) * 100) : 0) + '%'
 const pad = (value) => String(value).padStart(2, '0')
 </script>
 
@@ -284,7 +299,6 @@ const pad = (value) => String(value).padStart(2, '0')
   display: flex;
   gap: 16px;
   color: var(--muted);
-  margin: -6px 0 10px;
 }
 
 .dot {
@@ -296,94 +310,17 @@ const pad = (value) => String(value).padStart(2, '0')
   vertical-align: -1px;
 }
 
-.dot.current,
-.bar.current {
+.dot.current {
   background: var(--primary);
 }
 
-.dot.previous,
-.bar.previous {
+.dot.previous {
   background: var(--primary-soft);
 }
 
-.days {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 10px;
-  height: 190px;
-}
-
-.day {
-  display: flex;
-  flex-direction: column;
-}
-
-.bars {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 3px;
-  border-bottom: 1px solid var(--line);
-}
-
-.bar {
-  width: 42%;
-  max-width: 26px;
-  border-radius: 5px 5px 0 0;
-  position: relative;
-  transition: height 0.3s;
-}
-
-.bar.current.best {
-  background: var(--primary-dark);
-}
-
-.bar span {
-  position: absolute;
-  top: -18px;
-  left: 50%;
-  transform: translateX(-50%);
-  font-size: 11px;
-  color: var(--text-soft);
-}
-
-.label {
-  margin-top: 6px;
-  text-align: center;
-  font-size: 12px;
-  color: var(--muted);
-}
-
-.hours {
-  display: grid;
-  grid-template-columns: repeat(24, 1fr);
-  gap: 3px;
-  height: 168px;
-  align-items: end;
-  border-bottom: 1px solid var(--line);
-}
-
-.hour {
-  height: 100%;
-  display: flex;
-  align-items: flex-end;
-}
-
-.hour-bar {
-  width: 100%;
-  border-radius: 3px 3px 0 0;
-  background: var(--band);
-}
-
-.hour-bar.best {
-  background: var(--primary);
-}
-
-.hour-labels {
-  display: flex;
-  justify-content: space-between;
-  margin-top: 6px;
+.section-title {
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .note {

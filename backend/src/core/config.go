@@ -28,6 +28,9 @@ type Config struct {
 	// default last.fm api key of the history import (a user can give his own)
 	LastfmApiKey string
 
+	// background search of the album covers in Cover Art Archive, iTunes, MusicBrainz
+	CoverSearch bool
+
 	// registration of the new users can be closed after the owner has signed up
 	DisableSignUp bool
 
@@ -55,6 +58,7 @@ func LoadConfig() {
 		LastfmApiKey: env("LASTFM_API_KEY", ""),
 
 		DisableSignUp: envBool("DISABLE_SIGN_UP", false),
+		CoverSearch:   envBool("COVER_SEARCH", true),
 
 		DoNotRunPeriodicTask: envBool("DO_NOT_RUN_PERIODIC_TASK", false),
 		IsDebug:              envBool("IS_DEBUG", false),

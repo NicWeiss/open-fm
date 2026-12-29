@@ -9,7 +9,8 @@
         <RouterLink to="/" exact-active-class="active">Обзор</RouterLink>
         <RouterLink to="/history" active-class="active">История</RouterLink>
         <RouterLink to="/top/tracks" active-class="active" :class="{ active: route.name === 'top' }">Топ</RouterLink>
-        <RouterLink to="/report" active-class="active">Отчёт за неделю</RouterLink>
+        <RouterLink to="/report" active-class="active">Неделя</RouterLink>
+        <RouterLink to="/year" active-class="active">Год</RouterLink>
         <RouterLink to="/import" active-class="active">Импорт</RouterLink>
         <span class="spacer" />
         <RouterLink to="/profile" class="user" active-class="active">

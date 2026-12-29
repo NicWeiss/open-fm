@@ -52,3 +52,45 @@ func TestPeriodStart(t *testing.T) {
 		t.Fatal("unknown period is accepted")
 	}
 }
+
+func TestParseYear(t *testing.T) {
+	location := time.UTC
+
+	december := time.Date(2026, time.December, 28, 12, 0, 0, 0, location)
+	if year, _ := ParseYear("", location, december); year != 2026 {
+		t.Errorf("default year in december: %d", year)
+	}
+
+	january := time.Date(2027, time.January, 5, 12, 0, 0, 0, location)
+	if year, _ := ParseYear("", location, january); year != 2026 {
+		t.Errorf("default year in january: %d", year)
+	}
+
+	if year, err := ParseYear("2019", location, december); err != nil || year != 2019 {
+		t.Errorf("explicit year: %d %v", year, err)
+	}
+
+	for _, bad := range []string{"2027", "abc", "1800"} {
+		if _, err := ParseYear(bad, location, december); err == nil {
+			t.Errorf("%q must be rejected", bad)
+		}
+	}
+}
+
+func TestDateIndexAcrossDST(t *testing.T) {
+	location, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Skip("no tzdata")
+	}
+
+	start := time.Date(2026, time.January, 1, 0, 0, 0, 0, location)
+	end := start.AddDate(1, 0, 0)
+	if days := dateIndex(end, start, location); days != 365 {
+		t.Errorf("days in 2026: %d", days)
+	}
+
+	late := time.Date(2026, time.December, 31, 23, 59, 0, 0, location)
+	if index := dateIndex(late, start, location); index != 364 {
+		t.Errorf("index of the last day: %d", index)
+	}
+}

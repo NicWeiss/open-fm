@@ -1,6 +1,7 @@
 // Package tasks runs the background jobs:
 //
 //	importer      -> imports the history from last.fm
+//	covers        -> looks for the covers of the albums
 //	housekeeping  -> removes expired sessions, codes and "now playing" marks
 package tasks
 
@@ -10,7 +11,9 @@ import (
 	"sync"
 	"time"
 
+	"openfm/src/core"
 	"openfm/src/services/auth_service"
+	"openfm/src/services/cover_service"
 	"openfm/src/services/import_service"
 	"openfm/src/services/scrobble_service"
 	"openfm/src/services/session_service"
@@ -42,6 +45,18 @@ func Start(ctx context.Context) *sync.WaitGroup {
 		}
 		return nil
 	})
+
+	if core.Cfg.CoverSearch {
+		run("covers", time.Minute, nil, func() error {
+			for ctx.Err() == nil {
+				handled, err := cover_service.RunBatch(ctx)
+				if err != nil || handled == 0 {
+					return err
+				}
+			}
+			return nil
+		})
+	}
 
 	run("db clear", 5*time.Minute, nil, func() error {
 		if err := session_service.ClearExpiredSessions(); err != nil {

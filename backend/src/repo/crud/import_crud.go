@@ -7,23 +7,23 @@ import (
 	"openfm/src/repo/models"
 )
 
-const importColumns = `id, user_id, kind, status, coalesce(lastfm_user, ''), coalesce(api_key, ''), coalesce(api_url, ''), coalesce(file_name, ''), from_ts, to_ts,
+const importColumns = `id, user_id, kind, status, coalesce(lastfm_user, ''), coalesce(api_key, ''), coalesce(api_url, ''), coalesce(file_name, ''), target, from_ts, to_ts,
 	page, total_pages, total, imported, skipped, coalesce(error, ''), created_at, updated_at, finished_at`
 
 func scanImport(row scanner) (models.ImportJob, error) {
 	var j models.ImportJob
-	err := row.Scan(&j.Id, &j.UserId, &j.Kind, &j.Status, &j.LastfmUser, &j.ApiKey, &j.ApiUrl, &j.FileName, &j.FromTs, &j.ToTs,
+	err := row.Scan(&j.Id, &j.UserId, &j.Kind, &j.Status, &j.LastfmUser, &j.ApiKey, &j.ApiUrl, &j.FileName, &j.Target, &j.FromTs, &j.ToTs,
 		&j.Page, &j.TotalPages, &j.Total, &j.Imported, &j.Skipped, &j.Error, &j.CreatedAt, &j.UpdatedAt, &j.FinishedAt)
 	return j, err
 }
 
 func CreateImportJob(q core.Querier, job models.ImportJob) (models.ImportJob, error) {
 	return scanImport(q.QueryRow(
-		`insert into import_job (user_id, kind, status, lastfm_user, api_key, api_url, file_name, from_ts, to_ts, total, imported, skipped, error, finished_at)
-		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) returning `+importColumns,
+		`insert into import_job (user_id, kind, status, lastfm_user, api_key, api_url, file_name, from_ts, to_ts, total, imported, skipped, error, finished_at, target)
+		 values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15) returning `+importColumns,
 		job.UserId, job.Kind, job.Status, nullableString(job.LastfmUser), nullableString(job.ApiKey), nullableString(job.ApiUrl),
 		nullableString(job.FileName), job.FromTs, job.ToTs,
-		job.Total, job.Imported, job.Skipped, nullableString(job.Error), job.FinishedAt,
+		job.Total, job.Imported, job.Skipped, nullableString(job.Error), job.FinishedAt, target(job.Target),
 	))
 }
 
@@ -127,4 +127,12 @@ func CancelImportJob(q core.Querier, id int, userId int, now time.Time) (bool, e
 
 	affected, err := result.RowsAffected()
 	return affected > 0, err
+}
+
+func target(value string) string {
+	if value == models.ImportLoved {
+		return value
+	}
+
+	return models.ImportScrobbles
 }

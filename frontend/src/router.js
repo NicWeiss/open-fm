@@ -7,6 +7,7 @@ const routes = [
   { path: '/top/:kind(tracks|artists|albums)', name: 'top', component: () => import('./views/TopView.vue') },
   { path: '/top', redirect: '/top/tracks' },
   { path: '/report', name: 'report', component: () => import('./views/WeeklyView.vue') },
+  { path: '/year', name: 'year', component: () => import('./views/YearlyView.vue') },
   { path: '/import', name: 'import', component: () => import('./views/ImportView.vue') },
   { path: '/profile', name: 'profile', component: () => import('./views/ProfileView.vue') },
 

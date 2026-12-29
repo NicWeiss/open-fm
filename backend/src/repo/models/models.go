@@ -117,6 +117,7 @@ type ImportJob struct {
 	ApiKey     string     `json:"-"`
 	ApiUrl     string     `json:"api_url"`
 	FileName   string     `json:"file_name"`
+	Target     string     `json:"target"` // scrobbles or loved
 	FromTs     *int64     `json:"from_ts"`
 	ToTs       *int64     `json:"to_ts"`
 	Page       int        `json:"page"`
@@ -136,4 +137,7 @@ const (
 	ImportDone     = "done"
 	ImportFailed   = "failed"
 	ImportCanceled = "canceled"
+
+	ImportScrobbles = "scrobbles"
+	ImportLoved     = "loved"
 )

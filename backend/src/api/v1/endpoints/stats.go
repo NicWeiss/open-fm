@@ -10,6 +10,7 @@ import (
 	"openfm/src/api/api_utils"
 	"openfm/src/api/v1/schemas"
 	"openfm/src/repo/models"
+	"openfm/src/services/cover_service"
 	"openfm/src/services/scrobble_service"
 	"openfm/src/services/stats_service"
 	"openfm/src/utils/decorators"
@@ -94,6 +95,16 @@ func getWeekly(c *gin.Context, user models.User) {
 	c.JSON(http.StatusOK, report)
 }
 
+func getYearly(c *gin.Context, user models.User) {
+	report, err := stats_service.GetYearlyReport(user, c.Query("year"))
+	if err != nil {
+		api_utils.HandleError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, report)
+}
+
 func deleteScrobble(c *gin.Context, user models.User) {
 	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
 	if err != nil {
@@ -123,12 +134,24 @@ func loveTrack(c *gin.Context, user models.User) {
 	api_utils.SendStatusOk(c)
 }
 
+func getCoverStats(c *gin.Context, user models.User) {
+	stats, err := cover_service.Stats()
+	if err != nil {
+		api_utils.HandleError(c, err)
+		return
+	}
+
+	c.JSON(http.StatusOK, stats)
+}
+
 func DefineStats(router *gin.RouterGroup) {
+	router.GET("/stats/covers", decorators.WithUser(getCoverStats))
 	router.GET("/stats/overview", decorators.WithUser(getOverview))
 	router.GET("/stats/recent", decorators.WithUser(getRecent))
 	router.GET("/stats/history", decorators.WithUser(getHistory))
 	router.GET("/stats/top/:kind", decorators.WithUser(getTop))
 	router.GET("/stats/weekly", decorators.WithUser(getWeekly))
+	router.GET("/stats/yearly", decorators.WithUser(getYearly))
 	router.DELETE("/scrobbles/:id", decorators.WithUser(deleteScrobble))
 	router.POST("/tracks/love", decorators.WithUser(loveTrack))
 }

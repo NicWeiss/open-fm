@@ -54,13 +54,40 @@
           @drop.prevent="onDrop">
           <Icon name="upload" :size="26" />
           <span>{{ file ? file.name : 'Перетащите файл сюда или нажмите для выбора' }}</span>
-          <input type="file" accept=".csv,.json,.tsv,.txt" @change="file = $event.target.files[0]" />
+          <input type="file" accept=".csv,.json,.tsv,.txt" @change="choose($event.target.files[0])" />
         </label>
+
+        <div class="target">
+          <span class="small muted">Что в файле:</span>
+          <div class="tabs">
+            <button type="button" :class="{ active: target === 'scrobbles' }" @click="target = 'scrobbles'">Прослушивания</button>
+            <button type="button" :class="{ active: target === 'loved' }" @click="target = 'loved'">Любимые треки</button>
+          </div>
+        </div>
+        <p v-if="target === 'loved'" class="small muted">
+          Лайки восстановятся с исходными датами (колонка времени — момент, когда трек отмечен).
+        </p>
 
         <div v-if="fileError" class="alert alert-error">{{ fileError }}</div>
         <button class="btn btn-primary" :disabled="!file || busy || hasActive" @click="upload">Загрузить</button>
       </section>
     </div>
+
+    <section v-if="covers" class="card block">
+      <div class="section-title">
+        <h2>Обложки альбомов</h2>
+        <span class="muted small">ищутся в фоне: Cover Art Archive → iTunes → MusicBrainz</span>
+      </div>
+      <div class="progress big"><div :style="{ width: pct(covers.with_cover, covers.albums) + '%' }" /></div>
+      <p class="small covers-line">
+        С обложкой <b>{{ number(covers.with_cover) }}</b> из {{ number(covers.albums) }} альбомов
+        ({{ pct(covers.with_cover, covers.albums) }}%) · проверено {{ number(covers.checked) }}
+        <span v-if="covers.checked < covers.albums" class="muted"> · осталось {{ number(covers.albums - covers.checked) }}</span>
+      </p>
+      <div class="sources small muted">
+        <span v-for="(count, name) in covers.by_source" :key="name">{{ sourceNames[name] || name }}: {{ number(count) }}</span>
+      </div>
+    </section>
 
     <section class="card block">
       <div class="section-title"><h2>Импорты</h2></div>
@@ -78,7 +105,9 @@
                 <div v-if="job.api_url" class="muted small ellipsis">{{ job.api_url }}</div>
                 <div v-if="job.from_ts" class="muted small">только новые</div>
               </template>
-              <template v-else>файл: <b>{{ job.file_name }}</b></template>
+              <template v-else>
+                {{ job.target === 'loved' ? 'любимые' : 'файл' }}: <b>{{ job.file_name }}</b>
+              </template>
             </td>
             <td>
               <span class="status" :class="job.status">{{ statuses[job.status] }}</span>
@@ -109,6 +138,11 @@ import { dateTime, number } from '../format'
 
 const info = ref(null)
 const jobs = ref(null)
+const covers = ref(null)
+
+const sourceNames = { coverartarchive: 'Cover Art Archive', itunes: 'iTunes', musicbrainz: 'MusicBrainz', scrobbler: 'от скробблеров' }
+const pct = (part, all) => (all ? Math.round((part / all) * 1000) / 10 : 0)
+const loadCovers = () => api.get('/stats/covers').then((r) => (covers.value = r)).catch(() => {})
 
 const lastfmUser = ref('')
 const apiKey = ref('')
@@ -117,7 +151,14 @@ const onlyNew = ref(false)
 const lastfmError = ref('')
 
 const file = ref(null)
+const target = ref('scrobbles')
 const dragOver = ref(false)
+
+// lastfm.ghan.nl names the files lovedtracks-<user>-<time>.csv
+function choose(chosen) {
+  file.value = chosen || null
+  if (chosen) target.value = /loved/i.test(chosen.name) ? 'loved' : 'scrobbles'
+}
 const fileError = ref('')
 const busy = ref(false)
 
@@ -145,8 +186,13 @@ async function loadJobs() {
 let timer
 onMounted(async () => {
   info.value = await loadInfo().catch(() => null)
+  loadCovers()
   await loadJobs()
-  timer = setInterval(() => hasActive.value && loadJobs().catch(() => {}), 2000)
+  let ticks = 0
+  timer = setInterval(() => {
+    if (hasActive.value) loadJobs().catch(() => {})
+    if (++ticks % 15 === 0) loadCovers()
+  }, 2000)
 })
 onUnmounted(() => clearInterval(timer))
 
@@ -170,7 +216,7 @@ async function startLastfm() {
 
 function onDrop(event) {
   dragOver.value = false
-  file.value = event.dataTransfer.files[0] || null
+  choose(event.dataTransfer.files[0])
 }
 
 async function upload() {
@@ -179,6 +225,7 @@ async function upload() {
   try {
     const form = new FormData()
     form.append('file', file.value)
+    form.append('target', target.value)
     await api.upload('/imports/file', form)
     file.value = null
     await loadJobs()
@@ -239,6 +286,14 @@ async function cancel(job) {
 
 .formats li {
   margin-bottom: 4px;
+}
+
+.target {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
 }
 
 .drop {
@@ -333,6 +388,21 @@ async function cancel(job) {
   background: #f0ede9;
   overflow: hidden;
   margin: 7px 0 4px;
+}
+
+.progress.big {
+  height: 10px;
+  border-radius: 5px;
+}
+
+.covers-line {
+  margin: 4px 0 6px;
+}
+
+.sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
 }
 
 .progress div {

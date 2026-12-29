@@ -62,7 +62,7 @@ func importFile(c *gin.Context, user models.User) {
 		return
 	}
 
-	job, err := import_service.ImportFile(user, filepath.Base(header.Filename), data)
+	job, err := import_service.ImportFile(user, filepath.Base(header.Filename), data, c.PostForm("target"))
 	if err != nil {
 		api_utils.HandleError(c, err)
 		return

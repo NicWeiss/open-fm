@@ -160,8 +160,49 @@ func storeBatch(resolver *scrobble_service.Resolver, userId int, scrobbles []scr
 	return imported, skipped, err
 }
 
-// ImportFile parses the file and stores its plays in the background.
-func ImportFile(user models.User, name string, data []byte) (models.ImportJob, error) {
+// storeLovedBatch restores the likes: the time of a line is the time of the like.
+func storeLovedBatch(resolver *scrobble_service.Resolver, userId int, items []scrobble_service.Scrobble) (int, int, error) {
+	imported, skipped := 0, 0
+
+	err := core.InTx(func(tx *sql.Tx) error {
+		resolver.Use(tx)
+		imported, skipped = 0, 0
+
+		for _, item := range items {
+			info := scrobble_service.Normalize(item.Info)
+			if info.Artist == "" || info.Track == "" {
+				skipped++
+				continue
+			}
+
+			trackId, _, err := resolver.Resolve(info)
+			if err != nil {
+				return err
+			}
+
+			created, err := crud.SetLovedAt(tx, userId, trackId, item.PlayedAt)
+			if err != nil {
+				return err
+			}
+			if created {
+				imported++
+			} else {
+				skipped++
+			}
+		}
+
+		return nil
+	})
+
+	return imported, skipped, err
+}
+
+// ImportFile parses the file and stores its plays (or likes) in the background.
+func ImportFile(user models.User, name string, data []byte, target string) (models.ImportJob, error) {
+	if target != models.ImportLoved {
+		target = models.ImportScrobbles
+	}
+
 	if err := ensureNoActiveImport(user); err != nil {
 		return models.ImportJob{}, err
 	}
@@ -176,6 +217,7 @@ func ImportFile(user models.User, name string, data []byte) (models.ImportJob, e
 		Kind:     KindFile,
 		Status:   models.ImportRunning,
 		FileName: name,
+		Target:   target,
 		Total:    len(scrobbles) + skipped,
 		Skipped:  skipped,
 	})
@@ -194,7 +236,13 @@ func storeFile(job models.ImportJob, scrobbles []scrobble_service.Scrobble) {
 	for start := 0; start < len(scrobbles); start += batchSize {
 		end := min(start+batchSize, len(scrobbles))
 
-		imported, skipped, err := storeBatch(resolver, job.UserId, scrobbles[start:end], "file-import")
+		var imported, skipped int
+		var err error
+		if job.Target == models.ImportLoved {
+			imported, skipped, err = storeLovedBatch(resolver, job.UserId, scrobbles[start:end])
+		} else {
+			imported, skipped, err = storeBatch(resolver, job.UserId, scrobbles[start:end], "file-import")
+		}
 		if err != nil {
 			log.Printf("Import %d: %v", job.Id, err)
 			crud.FinishImportJob(core.DB, job.Id, models.ImportFailed, "Database error", time.Now())

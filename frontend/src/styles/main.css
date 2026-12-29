@@ -16,6 +16,24 @@
   --radius: 10px;
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 4px 18px rgba(0, 0, 0, 0.04);
   --font: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* charts: the sequential ramp of the primary (light -> dark) */
+  --heat-0: #f1efeb;
+  --heat-1: #f8dcc6;
+  --heat-2: #f0b88f;
+  --heat-3: #e7915a;
+  --heat-4: #de6c20;
+  --heat-5: #a9480b;
+  --grid: #efefec;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 
 * {

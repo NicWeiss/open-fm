@@ -244,10 +244,8 @@ func BuildMessage(from Address, to []string, subject string, text string, htmlBo
 		recipients = append(recipients, (&mail.Address{Address: recipient}).String())
 	}
 
-	hostname, _ := os.Hostname()
-	if hostname == "" {
-		hostname = "localhost"
-	}
+	// the domain of the sender: a random container name looks like spam
+	_, domain, _ := strings.Cut(from.Email, "@")
 	randomPart := make([]byte, 6)
 	rand.Read(randomPart)
 
@@ -257,7 +255,8 @@ func BuildMessage(from Address, to []string, subject string, text string, htmlBo
 		fmt.Fprintf(&body, "%s: %s\r\n", key, value)
 	}
 
-	header("Message-ID", fmt.Sprintf("<%d.%s@%s>", now.UnixNano(), hex.EncodeToString(randomPart), hostname))
+	header("Message-ID", fmt.Sprintf("<%d.%s@%s>", now.UnixNano(), hex.EncodeToString(randomPart), domain))
+	header("Auto-Submitted", "auto-generated")
 	header("Subject", mime.QEncoding.Encode("utf-8", subject))
 	header("From", (&mail.Address{Name: from.Name, Address: from.Email}).String())
 	header("To", strings.Join(recipients, ", "))

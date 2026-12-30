@@ -105,7 +105,8 @@ func SendVerifyCode(email string) error {
 	}
 	code := strconv.Itoa(1000 + int(number.Int64()))
 
-	return sendCode(email, code, codeLifetime, "Registration code", templates.RegCodeEmail(code))
+	// the code in the subject: it is seen in the notification and the letters are not merged into one thread
+	return sendCode(email, code, codeLifetime, "Open FM: код "+code, templates.RegCodeEmail(code))
 }
 
 func VerifyCodeAndEmail(code string, email string) error {
